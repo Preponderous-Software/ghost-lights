@@ -11,103 +11,21 @@
 // hook brings night 2's ghosts home by walking; on the phone no two controls
 // overlap and all are on screen; the Sound button turns the sound off and a
 // reload keeps it off. Writes PNGs to <out-dir>.
-const fs = require('fs');
 const path = require('path');
-const zlib = require('zlib');
-const { chromium, devices } = require('playwright');
-
-const [url, outDir] = process.argv.slice(2);
-const phone = process.argv.includes('--phone');
-if (!url || !outDir) {
-  console.error('usage: smoke.cjs <url> <out-dir> [--phone]');
-  process.exit(2);
-}
-fs.mkdirSync(outDir, { recursive: true });
-
-// Minimal PNG decoder (8-bit RGB/RGBA, non-interlaced: what Chromium writes).
-function decodePng(buf) {
-  let pos = 8, width = 0, height = 0, channels = 0;
-  const idat = [];
-  while (pos < buf.length) {
-    const len = buf.readUInt32BE(pos);
-    const type = buf.toString('ascii', pos + 4, pos + 8);
-    const data = buf.subarray(pos + 8, pos + 8 + len);
-    if (type === 'IHDR') {
-      width = data.readUInt32BE(0);
-      height = data.readUInt32BE(4);
-      channels = { 2: 3, 6: 4 }[data[9]];
-      if (data[8] !== 8 || !channels || data[12] !== 0) throw new Error('unsupported PNG');
-    } else if (type === 'IDAT') idat.push(data);
-    pos += 12 + len;
-  }
-  const raw = zlib.inflateSync(Buffer.concat(idat));
-  const stride = width * channels;
-  const out = Buffer.alloc(height * stride);
-  for (let y = 0; y < height; y++) {
-    const f = raw[y * (stride + 1)];
-    for (let x = 0; x < stride; x++) {
-      const v = raw[y * (stride + 1) + 1 + x];
-      const a = x >= channels ? out[y * stride + x - channels] : 0;
-      const b = y > 0 ? out[(y - 1) * stride + x] : 0;
-      const c = x >= channels && y > 0 ? out[(y - 1) * stride + x - channels] : 0;
-      let p;
-      if (f === 0) p = 0;
-      else if (f === 1) p = a;
-      else if (f === 2) p = b;
-      else if (f === 3) p = (a + b) >> 1;
-      else {
-        const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c);
-        p = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
-      }
-      out[y * stride + x] = (v + p) & 255;
-    }
-  }
-  return { width, height, channels, data: out };
-}
-
-// Distinct colours (quantised to 4 bits per channel) in a PNG.
-function colourCount(png) {
-  const img = decodePng(png);
-  const seen = new Set();
-  for (let i = 0; i < img.data.length; i += img.channels)
-    seen.add(((img.data[i] >> 4) << 8) | ((img.data[i + 1] >> 4) << 4) | (img.data[i + 2] >> 4));
-  return seen.size;
-}
+// The harness around these checks (the command line, Chromium, fail, open,
+// status, until and colourCount) is the Strata web kit's smoke/, vendored in
+// web/strata-kit/smoke/ (web/strata-kit/SOURCES). The options are where this
+// copy differed from the harness defaults.
+const { startSmoke } = require('../strata-kit/smoke/service.cjs');
 
 (async () => {
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const base = phone ? devices['iPhone 13'] : { viewport: { width: 1280, height: 800 } };
-  // "headless" in the UA keeps arcade from counting a smoke run as a play.
-  const context = await browser.newContext({ ...base, userAgent: (base.userAgent || 'Mozilla/5.0') + ' ghost-lights-smoke headless' });
-  const page = await context.newPage();
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
-  const fail = async (why) => {
-    console.error('FAIL: ' + why);
-    await page.screenshot({ path: path.join(outDir, 'failure.png'), timeout: 60000 }).catch(() => {});
-    await browser.close();
-    process.exit(1);
-  };
-  const open = async (reload) => {
-    if (reload) await page.reload({ waitUntil: 'commit', timeout: 120000 });
-    else await page.goto(url, { waitUntil: 'commit' });
-    try {
-      await page.waitForFunction(() => window.ghostLights && window.ghostStatus, null, { timeout: 90000 });
-    } catch (e) {
-      await fail('the game never became ready' + (reload ? ' after a reload' : '') + ': ' + errors.join(' | '));
-    }
-  };
-  const status = async () => JSON.parse(await page.evaluate(() => window.ghostLights.status()));
-  const until = async (pred, ms = 20000) => {
-    const end = Date.now() + ms;
-    let st = await status();
-    while (!pred(st) && Date.now() < end) {
-      await page.waitForTimeout(200);
-      st = await status();
-    }
-    return st;
-  };
+  const smoke = await startSmoke({
+    playwright: require('playwright'), game: 'ghostLights', statusGlobal: 'ghostStatus',
+    userAgentTag: 'ghost-lights-smoke headless', reload: 'reload', readyFailSaysReload: true,
+    failShotTimeoutMs: 60000, loaderCheck: 'none',
+  });
+  const { page, context, phone, outDir, fail, status, until, colourCount, errors, browser } = smoke;
+  const open = (reload) => smoke.open({ reload });
   const shot = (name) => page.screenshot({ path: path.join(outDir, name), timeout: 180000 });
   // Clicks through Playwright, or by a dispatched click when the page is too
   // slow (software GL) for its actionability checks.
