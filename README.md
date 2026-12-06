@@ -62,6 +62,8 @@ node web/smoke/smoke.cjs http://127.0.0.1:8080/ smoke-out/desktop          # and
 
 CI (`.github/workflows/browser.yml`) builds the page, runs the tests as wasm under Node, smoke-tests the page in
 headless Chromium on a desktop and an iPhone 13 profile, and deploys `main` to the arcade.
+The smoke test runs on Strata's web kit smoke harness, vendored in `web/strata-kit/smoke/` through
+`web/strata-kit/SOURCES`; `smoke.cjs` keeps only Ghost Lights' own checks.
 
 ## Releases
 
