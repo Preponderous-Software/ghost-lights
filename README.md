@@ -27,6 +27,8 @@ The faint ring on the ground shows how far your light reaches.
 | Flare | <kbd>Space</kbd> | The **Flare** button |
 | Start the night again | <kbd>R</kbd> or &#8635; | &#8635; |
 | Sound | <kbd>M</kbd> or &#9835; | &#9835; |
+| How to play | <kbd>H</kbd> or **?** (<kbd>Esc</kbd> closes it) | **?** |
+| Continue past a card | <kbd>Enter</kbd> or <kbd>Space</kbd> | The card's button |
 
 Every sound is synthesised in the page with Web Audio (wind, frogs, crickets, bells); there are no recordings.
 
@@ -49,8 +51,8 @@ The rules and their tests need only a C++17 compiler and CMake 3.20 or newer:
 cmake -S . -B build && cmake --build build && ctest --test-dir build --output-on-failure
 ```
 
-The tests check following, scattering, fog, wisps, the flare and home, and that the autopilot brings every
-ghost home on all five nights without frightening one.
+The tests check following, scattering, fog, wisps, the flare, ponds and home, that the autopilot brings every
+ghost home on all five nights without frightening one, and that the same inputs give the same world.
 
 The browser game needs emsdk 6.0.11 (Strata's pin):
 
