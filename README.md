@@ -36,7 +36,7 @@ Every sound is synthesised in the page with Web Audio (wind, frogs, crickets, be
 
 - `src/sim/`: the rules, with no engine: the marsh, the ghosts' states (idle, following, scared, lured, going
   home), the wisps, the five levels as data, and a patient autopilot. The world steps at a fixed 1/60 s.
-- `src/play/`: the marsh drawn on [Strata](https://github.com/Preponderous-Software/strata) v0.7.0: a terrain
+- `src/play/`: the marsh drawn on [Strata](https://github.com/Preponderous-Software/strata) v0.14.0: a terrain
   tile, static meshes for the ponds, reeds, trees and buildings, translucent unlit ghosts, point lights for the
   lantern, the ghosts and the wisps, and soft point overlays for the fog, which the lantern lights warm.
 - `app/web_main.cpp` and `web/shell.html`: the browser build (Emscripten, WebGL 2) behind the Strata web kit's
