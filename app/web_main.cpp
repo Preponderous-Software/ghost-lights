@@ -6,14 +6,25 @@
 #include <memory>
 #include <string>
 
+#include <emscripten/em_js.h>
 #include <emscripten/emscripten.h>
 #include <emscripten/html5.h>
 
 #include "play/scene.h"
+#include "sim/milestones.h"
 #include "sim/world.h"
 #include "strata/strata.hpp"
 
 using namespace gl;
+
+// Tells the arcade's page how far the player got (milestones.h). Nothing
+// listens anywhere else, and it never reaches into the game.
+EM_JS(void, arcadeReached, (const char* id), {
+    try {
+        window.dispatchEvent(new CustomEvent("arcade:reached", {detail: UTF8ToString(id)}));
+    } catch (e) {
+    }
+});
 
 namespace {
 
@@ -21,6 +32,8 @@ struct App {
     std::unique_ptr<strata::Engine> engine;
     std::unique_ptr<play::Game> game;
     double last = 0;
+    Milestones milestones;
+    bool autopilot = false;
     std::string status;
 };
 
@@ -33,6 +46,11 @@ void frame(void*) {
     const double now = emscripten_get_now() / 1000.0;
     app->game->frame(now - app->last);
     app->last = now;
+    // What the autopilot does is not the player's: take it as read.
+    if (app->autopilot)
+        app->milestones.start(milestonesReached(app->game->world()));
+    else
+        app->milestones.watch(milestonesReached(app->game->world()), [](const char* id) { arcadeReached(id); });
     app->engine->present();
 }
 
@@ -79,7 +97,9 @@ EMSCRIPTEN_KEEPALIVE void gl_solve() {
     if (app) app->game->solve();
 }
 EMSCRIPTEN_KEEPALIVE void gl_autopilot(int on) {
-    if (app) app->game->setAutopilot(on != 0);
+    if (!app) return;
+    app->autopilot = on != 0;
+    app->game->setAutopilot(on != 0);
 }
 EMSCRIPTEN_KEEPALIVE void gl_resize(double w, double h, int paused) {
     if (!app) return;

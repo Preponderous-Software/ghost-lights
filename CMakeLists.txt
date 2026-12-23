@@ -55,6 +55,10 @@ if(GHOST_BUILD_TESTS)
   target_link_libraries(test_rules PRIVATE ghost_sim)
   ghost_warnings(test_rules)
   add_test(NAME rules COMMAND test_rules)
+  add_executable(test_milestones tests/test_milestones.cpp)
+  target_link_libraries(test_milestones PRIVATE ghost_sim)
+  ghost_warnings(test_milestones)
+  add_test(NAME milestones COMMAND test_milestones)
 endif()
 
 # ---------------------------------------------------------------- the game on Strata
